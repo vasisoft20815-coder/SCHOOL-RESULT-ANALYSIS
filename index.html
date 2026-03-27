@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Result Analysis System</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif; background: linear-gradient(135deg,#667eea 0%,#764ba2 100%); min-height: 100vh; padding: 20px; }
+    .container { max-width: 1400px; margin: 0 auto; }
+    .header { background: #fff; border-radius: 12px; padding: 24px; margin-bottom: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+    .header h1 { color: #333; font-size: 1.8rem; margin-bottom: 8px; }
+    .header p { color: #666; font-size: 0.9rem; }
+    .upload-section { background: #fff; border-radius: 12px; padding: 24px; margin-bottom: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+    .upload-area { border: 3px dashed #667eea; border-radius: 8px; padding: 40px; text-align: center; cursor: pointer; transition: all 0.3s ease; }
+    .upload-area:hover { background: #f8f9ff; border-color: #764ba2; }
+    .upload-area.dragover { background: #e8ebff; border-color: #764ba2; }
+    .upload-icon { font-size: 3rem; margin-bottom: 12px; }
+    .upload-text { color: #555; font-size: 1rem; }
+    .upload-subtext { color: #888; font-size: 0.85rem; margin-top: 8px; }
+    #fileInput { display: none; }
+    .rules-info { background: #f8f9ff; border-radius: 8px; padding: 16px; margin-top: 16px; border-left: 4px solid #667eea; }
+    .rules-info h4 { color: #667eea; margin-bottom: 12px; font-size: 1rem; }
+    .rules-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(300px,1fr)); gap: 12px; }
+    .rule-card { background: #fff; padding: 12px; border-radius: 6px; font-size: 0.85rem; }
+    .rule-card strong { color: #667eea; }
+    .dashboard { display: none; }
+    .dashboard.active { display: block; }
+    .dashboard-controls { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(200px,1fr)); gap: 16px; margin-bottom: 20px; }
+    .stat-card { background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); text-align: center; }
+    .stat-card.overall { background: linear-gradient(135deg,#667eea 0%,#764ba2 100%); color: #fff; }
+    .stat-card.pass { background: linear-gradient(135deg,#11998e 0%,#38ef7d 100%); color: #fff; }
+    .stat-card.fail { background: linear-gradient(135deg,#eb3349 0%,#f45c43 100%); color: #fff; }
+    .stat-card.absent { background: linear-gradient(135deg,#bdc3c7 0%,#2c3e50 100%); color: #fff; }
+    .stat-value { font-size: 2.5rem; font-weight: bold; margin-bottom: 4px; }
+    .stat-label { font-size: 0.9rem; opacity: 0.9; }
+    .section-card { background: #fff; border-radius: 12px; padding: 20px; margin-bottom: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+    .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 2px solid #f0f0f0; }
+    .section-title { font-size: 1.2rem; color: #333; font-weight: 600; }
+    .table-container { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { padding: 12px; text-align: left; border-bottom: 1px solid #eee; }
+    th { background: #f8f9ff; color: #555; font-weight: 600; white-space: nowrap; }
+    tr:hover { background: #f8f9ff; }
+    .status-pass { color: #11998e; font-weight: bold; }
+    .status-fail { color: #eb3349; font-weight: bold; }
+    .status-absent { color: #888; font-weight: bold; }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: 0.75rem; font-weight: 600; }
+    
+    .badge-2502 { background: #e3f2fd; color: #1976d2; }
+    .badge-2503 { background: #fff3e0; color: #f57c00; }
+    .badge-2980 { background: #e8f5e9; color: #388e3c; }
+    .badge-2608 { background: #f3e5f5; color: #7b1fa2; }
+    .badge-2804 { background: #fce4ec; color: #c2185b; }
+    .badge-2601 { background: #e0f7fa; color: #00838f; }
+    .badge-2702 { background: #fff8e1; color: #ffa000; }
+    .badge-2704 { background: #fbe9e7; color: #d84315; }
+    
+    .group-header td { background-color: #f1f5f9; color: #334155; font-weight: 700; text-align: center; padding: 10px; border-bottom: 2px solid #cbd5e1; font-size: 1rem; }
+    .btn { padding: 10px 20px; border: none; border-radius: 6px; cursor: pointer; font-size: 0.9rem; font-weight: 600; transition: all 0.3s ease; }
+    .btn-primary { background: linear-gradient(135deg,#667eea 0%,#764ba2 100%); color: #fff; }
+    .btn-primary:hover { opacity: 0.9; }
+    .btn-danger { background: linear-gradient(135deg,#eb3349 0%,#f45c43 100%); color: #fff; }
+    .btn-danger:hover { opacity: 0.9; }
+    .progress-bar { height: 8px; background: #e0e0e0; border-radius: 4px; overflow: hidden; margin-top: 8px; }
+    .progress-fill { height: 100%; background: linear-gradient(135deg,#11998e 0%,#38ef7d 100%); border-radius: 4px; transition: width 0.5s ease; }
+    .failed-reason { color: #eb3349; font-size: 0.85rem; }
+    
+    .top-rankers-grid { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 10px; }
+    .top-rank-card { flex: 1; min-width: 250px; background: linear-gradient(135deg, #ffd700 0%, #fdaa1d 100%); color: #000; border-radius: 12px; padding: 20px; text-align: center; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+    .top-rank-card.rank-2 { background: linear-gradient(135deg, #e0e0e0 0%, #bdbdbd 100%); }
+    .top-rank-card.rank-3 { background: linear-gradient(135deg, #cd7f32 0%, #a0522d 100%); color: #fff; }
+    
+    @media (max-width: 768px) { .stats-grid { grid-template-columns: repeat(2,1fr); } }
+    @media print {
+        body { background: white; padding: 0; }
+        .container { max-width: 100%; margin: 0; }
+        .upload-section, .dashboard-controls, .progress-bar { display: none !important; }
+        .section-card { box-shadow: none; border: 1px solid #ddd; margin-bottom: 20px; page-break-inside: avoid; }
+        .stat-card { border: 1px solid #ddd; box-shadow: none; color: #333 !important; background: none !important; }
+        .top-rank-card { box-shadow: none; border: 1px solid #ddd; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <h1>📊 Result Analysis System</h1>
+    <p>Supported Groups: 2502, 2503, 2601, 2608, 2702, 2704, 2804, 2980</p>
+  </div>
+
+  <div class="upload-section" id="uploadSection">
+    <div class="upload-area" id="uploadArea">
+      <div class="upload-icon">📁</div>
+      <div class="upload-text">Drop CSV file here or click to upload</div>
+      <div class="upload-subtext">Clicking here will open the file browser</div>
+      <input type="file" id="fileInput" accept=".csv">
+    </div>
+    
+    <div class="rules-info">
+      <h4>✅ Key Features Included</h4>
+      <div class="rules-grid">
+        <div class="rule-card"><strong>Group 2704 & 2980:</strong><br>• 2704: History, Economics, Commerce, Accountancy<br>• 2980: Agri Science dynamically handles duplicate Theory/Practical columns</div>
+        <div class="rule-card"><strong>Grand Total:</strong><br>• Sums up Language + English + all 4 Group Subjects dynamically.</div>
+        <div class="rule-card"><strong>Top 3 Rank Holders:</strong><br>• Overall Top 3 Rank Holders sorted across all groups based on Grand Total.</div>
+      </div>
+    </div>
+    
+    <div style="margin-top:20px; text-align:center;">
+        <button class="btn btn-primary" onclick="generateDemoData()">🧪 Generate Demo Data (78 Students)</button>
+    </div>
+  </div>
+
+  <div class="dashboard" id="dashboard">
+    <div class="dashboard-controls">
+      <button class="btn btn-primary" onclick="generateDemoData()">🧪 Load Demo Data</button>
+      <button class="btn btn-primary" onclick="exportCSV()">📥 Export CSV Report</button>
+      <button class="btn btn-primary" onclick="window.print()">🖨️ Print Report</button>
+      <button class="btn btn-danger" onclick="resetApp()">Upload New File</button>
+    </div>
+
+    <div class="section-card">
+      <div class="section-header">
+        <span class="section-title">📈 Overall Statistics</span>
+      </div>
+      <div class="stats-grid">
+        <div class="stat-card overall"><div class="stat-value" id="totalStrength">0</div><div class="stat-label">Total Strength</div></div>
+        <div class="stat-card absent"><div class="stat-value" id="absentCount">0</div><div class="stat-label">Absent/Deleted</div></div>
+        <div class="stat-card pass"><div class="stat-value" id="passedCount">0</div><div class="stat-label">Passed</div></div>
+        <div class="stat-card fail"><div class="stat-value" id="failedCount">0</div><div class="stat-label">Failed</div></div>
+      </div>
+      <div style="margin-top:16px;">
+        <div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span>Pass Percentage</span><span id="passPercentage">0%</span></div>
+        <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="section-header"><span class="section-title">🏆 Rank Holders (Top 3 Overall)</span></div>
+      <div class="top-rankers-grid" id="overallRankersBody">
+          <!-- Populated by JS -->
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="section-header"><span class="section-title">📋 Group Wise Statistics</span></div>
+      <div class="table-container">
+        <table>
+          <thead><tr><th>Group</th><th>Total</th><th>Absent</th><th>Appeared</th><th>Passed</th><th>Failed</th><th>Pass %</th></tr></thead>
+          <tbody id="groupStatsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="section-header"><span class="section-title">🏅 Top Rankers (By Group)</span></div>
+      <div class="table-container">
+        <table>
+          <thead><tr><th>Rank</th><th>Roll No</th><th>Name</th><th>Group</th><th>Total Marks</th></tr></thead>
+          <tbody id="rankersBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="section-header">
+        <span class="section-title">🏅 Rank Holders (Top 3 Subjectwise)</span>
+        <select id="subjectRankFilter" onchange="renderSubjectRankers()" style="padding: 6px 12px; border-radius: 6px; border: 1px solid #ccc; font-size: 0.9rem; outline: none; cursor: pointer; background: #f8f9ff;">
+            <option value="">-- Select Subject --</option>
+        </select>
+      </div>
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr><th>Rank</th><th>Name</th><th>Group</th><th>Mark</th></tr>
+          </thead>
+          <tbody id="subjectRankersBody">
+            <tr><td colspan="4" style="text-align: center; color: #888;">Please select a subject</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="section-header"><span class="section-title">📊 Subject Wise Analysis</span></div>
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th rowspan="2" style="vertical-align: middle;">Subject</th>
+              <th colspan="3" style="text-align: center; border-left: 1px solid #eee; background: #f8f9ff;">High</th>
+              <th colspan="3" style="text-align: center; border-left: 1px solid #eee; background: #f8f9ff;">Low</th>
+            </tr>
+            <tr>
+              <th style="border-left: 1px solid #eee;">High Mark</th>
+              <th>Group</th>
+              <th>Name</th>
+              <th style="border-left: 1px solid #eee;">Low Mark</th>
+              <th>Group</th>
+              <th>Name</th>
+            </tr>
+          </thead>
+          <tbody id="subjectHighLowBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="section-header"><span class="section-title">📚 Subject Wise Statistics</span></div>
+      <div class="table-container">
+        <table>
+          <thead><tr><th>Subject</th><th>Appeared</th><th>Passed</th><th>Failed</th><th>Pass %</th><th>High</th><th>Low</th><th>Avg</th></tr></thead>
+          <tbody id="subjectStatsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="section-card">
+      <div class="section-header"><span class="section-title">❌ Failed Students</span></div>
+      <div class="table-container">
+        <table>
+          <thead><tr><th>Roll No</th><th>Name</th><th>Group</th><th>Failed Subjects</th></tr></thead>
+          <tbody id="failedStudentsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let allStudents = [];
+
+  const uploadArea = document.getElementById('uploadArea');
+  const fileInput = document.getElementById('fileInput');
+  const dashboard = document.getElementById('dashboard');
+  const uploadSection = document.getElementById('uploadSection');
+
+  // FIX: Make the click-to-upload robust
+  uploadArea.addEventListener('click', (e) => {
+      if(e.target !== fileInput) {
+          fileInput.click();
+      }
+  });
+
+  // Clear value so changing to the same file triggers 'change' event
+  fileInput.addEventListener('click', (e) => {
+      e.stopPropagation();
+      e.target.value = null;
+  });
+
+  uploadArea.addEventListener('dragover', (e) => { e.preventDefault(); uploadArea.classList.add('dragover'); });
+  uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('dragover'));
+  uploadArea.addEventListener('drop', (e) => { 
+      e.preventDefault(); 
+      uploadArea.classList.remove('dragover'); 
+      if (e.dataTransfer.files.length > 0) processFile(e.dataTransfer.files[0]); 
+  });
+  
+  fileInput.addEventListener('change', (e) => { 
+      if (e.target.files && e.target.files.length > 0) {
+          processFile(e.target.files[0]); 
+      }
+  });
+
+  function extractStudentInfo(student) {
+    let roll = '', name = '';
+    for (let key in student) {
+      let k = key.toUpperCase().replace(/[\.\-\s_]/g, '');
+      if (['ROLLNO','REGNO','REGISTERNO','REGNUMBER','ROLLNUMBER'].includes(k)) roll = student[key];
+      if (['NAME','STUDENTNAME','CANDIDATENAME'].includes(k)) name = student[key];
+    }
+    if (!roll) roll = student['Roll No'] || student['REG NO'] || student['Reg No'] || student['Roll Number'] || '';
+    if (!name) name = student['Name'] || student['NAME'] || student['Student Name'] || '';
+    return { roll, name };
+  }
+
+  function processFile(file) {
+    const reader = new FileReader();
+    reader.onload = (e) => parseCSV(e.target.result);
+    reader.readAsText(file);
+  }
+
+  function parseCSVLine(line) {
+    const result = [];
+    let current = '', inQuotes = false;
+    for (let i=0;i<line.length;i++) {
+      const char = line[i];
+      if (char === '"') inQuotes = !inQuotes;
+      else if (char === ',' && !inQuotes) { result.push(current); current = ''; }
+      else current += char;
+    }
+    result.push(current);
+    return result;
+  }
+
+  function parseCSV(csvText) {
+    const lines = csvText.trim().split(/\r?\n/);
+    if (lines.length < 2) return alert('Invalid CSV file or empty data.');
+
+    allStudents = [];
+    let currentHeaders = null;
+
+    for (let i=0;i<lines.length;i++) {
+      const line = lines[i].trim();
+      if (!line) continue;
+      const values = parseCSVLine(line);
+
+      // Identify header row
+      if (values[0] && values[0].toUpperCase().includes('ROLL')) {
+        // Handle duplicate columns like AGRI_SCIENCE_IN appearing twice
+        let headerCounts = {};
+        currentHeaders = values.map(h => {
+            let ht = h.trim();
+            if(!ht) return '';
+            if (headerCounts[ht]) {
+                headerCounts[ht]++;
+                return ht + '_' + headerCounts[ht];
+            } else {
+                headerCounts[ht] = 1;
+                return ht;
+            }
+        });
+        continue;
+      }
+      if (!currentHeaders) continue;
+      if (values.join('').trim() === '') continue;
+
+      const student = {};
+      currentHeaders.forEach((h, idx) => { 
+          if(h) student[h] = values[idx] !== undefined ? values[idx].trim() : ''; 
+      });
+
+      const info = extractStudentInfo(student);
+      if (info.roll || info.name) {
+        student.normalizedRoll = info.roll;
+        student.normalizedName = info.name;
+        allStudents.push(student);
+      }
+    }
+
+    if (allStudents.length === 0) { alert('No valid student data found in CSV.'); return; }
+
+    evaluateAllStudents();
+    displayDashboard();
+  }
+
+  function getNumericValue(val) {
+    if (val === null || val === undefined) return null;
+    const str = val.toString().trim().toUpperCase();
+    if (str === '' || str === 'NA' || str === '-' || str === 'ABSENT' || str === 'A' || str === 'D') return null;
+    const num = parseFloat(str);
+    return isNaN(num) ? null : num;
+  }
+
+  function hasMark(student, keyFragment) {
+    for (let key in student) {
+      if (key.toUpperCase().includes(keyFragment.toUpperCase())) {
+        const val = getNumericValue(student[key]);
+        if (val !== null) return true;
+      }
+    }
+    return false;
+  }
+
+  function inferGroup(student) {
+    if (student['Group'] || student['GROUP']) {
+      const g = (student['Group'] || student['GROUP']).toString().trim();
+      if (['2502','2503','2601','2608','2702','2704','2804','2980'].includes(g)) return g;
+    }
+    
+    if (hasMark(student,'HISTORY') && hasMark(student,'COMMERCE')) return '2704';
+    if (hasMark(student,'COMMERCE') || hasMark(student,'ACCOUNTANCY') || hasMark(student,'CA_')) return '2702';
+    if (hasMark(student,'BIOLOGY') && hasMark(student,'PHYSICS') && hasMark(student,'CS_')) return '2601';
+    if (hasMark(student,'HISTORY') || hasMark(student,'POLITICAL') || hasMark(student,'GEOGRAPHY')) return '2804';
+    if (hasMark(student,'BOTANY') || hasMark(student,'ZOOLOGY')) return '2608';
+    if (hasMark(student,'AGRI') || hasMark(student,'EMP_')) return '2980';
+    if (hasMark(student,'BIOLOGY') && hasMark(student,'PHYSICS')) return '2503';
+    if (hasMark(student,'COMPUTER') || hasMark(student,'CSC')) return '2502';
+    
+    return '2502';
+  }
+
+  function getSubjectMarks(student, subjectConfig) {
+    let th = 0, pr = 0, in_1 = 0, in_2 = 0;
+    let found = false;
+
+    const keys = Object.keys(student);
+    let internalCount = 0;
+
+    const isMatch = (key) => {
+        const upperKey = key.toUpperCase();
+        if (upperKey.includes('MIN') || upperKey.includes('MAX') || upperKey.includes('PASS') || upperKey.includes('GRADE') || upperKey.includes('STATUS') || upperKey === 'TOTAL') return false;
+        
+        if (subjectConfig.codes && subjectConfig.codes.some(c => upperKey.includes(c))) return true;
+        if (subjectConfig.names && subjectConfig.names.some(n => {
+            const shortNames = ['CS', 'CA', 'COM', 'ACC', 'ECO', 'PHY', 'BIO', 'EMP', 'ENG', 'CSC'];
+            if (shortNames.includes(n)) {
+                // Strict match for short abbreviations to prevent false positives (e.g., 'CS' in 'PHYSICS')
+                const regex = new RegExp('(^|[^A-Z])' + n + '([^A-Z]|$)', 'i');
+                return regex.test(upperKey);
+            }
+            return upperKey.includes(n);
+        })) return true;
+        return false;
+    };
+
+    keys.forEach(key => {
+        if (isMatch(key)) {
+            const val = getNumericValue(student[key]);
+            if (val !== null) {
+                found = true;
+                const upperKey = key.toUpperCase();
+                
+                if (/_TH\b|_THEORY\b|TH$/i.test(upperKey)) th = val;
+                else if (/_PR\b|_PRACTICAL\b|PR$/i.test(upperKey)) pr = val;
+                else if (/_IN\b|\(IN\)|_INTERNAL\b|_INT\b|IN(\_\d+)?$/i.test(upperKey)) {
+                    if (internalCount === 0) { in_1 = val; internalCount++; }
+                    else { in_2 = val; }
+                } else {
+                    if (pr === 0 && th !== 0) pr = val; 
+                    else if (in_1 === 0) { in_1 = val; internalCount++; }
+                }
+            }
+        }
+    });
+
+    const total = th + pr + in_1 + in_2;
+    return { found, th, pr, in_1, in_2, total };
+  }
+
+  function calculateTotalMarks(student, group) {
+    // Grand Total = Language + English + Sub1 + Sub2 + Sub3 + Sub4
+    let total = 0;
+    
+    total += getSubjectMarks(student, { names: ['LANG','TAMIL'] }).total;
+    total += getSubjectMarks(student, { names: ['ENGLISH','ENG'] }).total;
+
+    if (group === '2502') {
+        total += getSubjectMarks(student, { names: ['PHYSICS','PHY'] }).total;
+        total += getSubjectMarks(student, { names: ['CHEMISTRY','CHEM'] }).total;
+        total += getSubjectMarks(student, { names: ['COMPUTER','COMP','CSC','CS'] }).total;
+        total += getSubjectMarks(student, { names: ['MATHEMATICS','MATHS','MATH'] }).total;
+    } else if (group === '2503') {
+        total += getSubjectMarks(student, { names: ['PHYSICS','PHY'] }).total;
+        total += getSubjectMarks(student, { names: ['CHEMISTRY','CHEM'] }).total;
+        total += getSubjectMarks(student, { names: ['BIOLOGY','BIO'] }).total;
+        total += getSubjectMarks(student, { names: ['MATHEMATICS','MATHS','MATH'] }).total;
+    } else if (group === '2601') {
+        total += getSubjectMarks(student, { names: ['PHYSICS','PHY'] }).total;
+        total += getSubjectMarks(student, { names: ['CHEMISTRY','CHEM'] }).total;
+        total += getSubjectMarks(student, { names: ['BIOLOGY','BIO'] }).total;
+        total += getSubjectMarks(student, { names: ['COMPUTER','COMP','CSC','CS'] }).total;
+    } else if (group === '2608') {
+        total += getSubjectMarks(student, { names: ['PHYSICS','PHY'] }).total;
+        total += getSubjectMarks(student, { names: ['CHEMISTRY','CHEM'] }).total;
+        total += getSubjectMarks(student, { names: ['BOTANY'] }).total;
+        total += getSubjectMarks(student, { names: ['ZOOLOGY'] }).total;
+    } else if (group === '2702') {
+        total += getSubjectMarks(student, { names: ['ECO','ECONOMICS'] }).total;
+        total += getSubjectMarks(student, { names: ['COMMERCE','COM'] }).total;
+        total += getSubjectMarks(student, { names: ['ACCOUNTANCY','ACC'] }).total;
+        total += getSubjectMarks(student, { names: ['CA','COMPUTER APPLICATION'] }).total;
+    } else if (group === '2704') {
+        total += getSubjectMarks(student, { names: ['HISTORY'] }).total;
+        total += getSubjectMarks(student, { names: ['ECO','ECONOMICS'] }).total;
+        total += getSubjectMarks(student, { names: ['COMMERCE','COM'] }).total;
+        total += getSubjectMarks(student, { names: ['ACCOUNTANCY','ACC'] }).total;
+    } else if (group === '2804') {
+        total += getSubjectMarks(student, { names: ['HISTORY'] }).total;
+        total += getSubjectMarks(student, { names: ['ECONOMICS','ECO'] }).total;
+        total += getSubjectMarks(student, { names: ['POLITICAL','POLITICS','POLSCI'] }).total;
+        total += getSubjectMarks(student, { names: ['GEOGRAPHY'] }).total;
+    } else if (group === '2980') {
+        total += getSubjectMarks(student, { names: ['BIOLOGY','BIO'] }).total;
+        total += getSubjectMarks(student, { names: ['AGRI'] }).total; // Handles Theory + Practical
+        total += getSubjectMarks(student, { names: ['EMP','EMPLOYABILITY'] }).total;
+    } else {
+        const allSubs = ['PHYSICS','CHEMISTRY','COMPUTER','MATHS','BIOLOGY','BOTANY','ZOOLOGY','ECONOMICS','COMMERCE','ACCOUNTANCY','CA','HISTORY','POLITICAL','GEOGRAPHY','AGRI','EMP'];
+        allSubs.forEach(sub => {
+            const m = getSubjectMarks(student, { names: [sub] });
+            if (m.found) total += m.total;
+        });
+    }
+    return total;
+  }
+
+  function evaluateStudent(student) {
+    const status = (student['Status'] || student['STATUS'] || '').toUpperCase().trim();
+    if (['ABSENT','DELETED','A','D'].includes(status)) return { result: 'ABSENT', failedSubjects: [] };
+
+    const group = student.group;
+    const failedSubjects = [];
+
+    const checkPass = (name, m, thMin = 15, totMin = 35) => {
+        if(m.found) {
+            let fail = false;
+            if(m.th > 0 && m.th < thMin) fail = true;
+            if(m.total < totMin) fail = true;
+            if(fail) failedSubjects.push(name);
+        }
+    };
+
+    checkPass('Language', getSubjectMarks(student, { names: ['LANG','TAMIL'] }), 25, 35);
+    checkPass('English', getSubjectMarks(student, { names: ['ENGLISH','ENG'] }), 25, 35);
+
+    if (group === '2704') {
+        checkPass('History', getSubjectMarks(student, { names: ['HISTORY'] }), 25, 35);
+        checkPass('Economics', getSubjectMarks(student, { names: ['ECO','ECONOMICS'] }), 15, 35);
+        checkPass('Commerce', getSubjectMarks(student, { names: ['COMMERCE','COM'] }), 15, 35);
+        checkPass('Accountancy', getSubjectMarks(student, { names: ['ACCOUNTANCY','ACC'] }), 15, 35);
+    } 
+    else if (group === '2980') {
+        checkPass('Biology', getSubjectMarks(student, { names: ['BIOLOGY','BIO'] }), 15, 35);
+        
+        const agri = getSubjectMarks(student, { names: ['AGRI'] });
+        if (agri.found) {
+            if ((agri.th + agri.in_1) < 35) failedSubjects.push('Agri Science(781-Theory)');
+            if ((agri.pr > 0 || agri.in_2 > 0) && (agri.pr + agri.in_2) < 20) failedSubjects.push('Agri Science(783-Practical)');
+        }
+
+        checkPass('Employability', getSubjectMarks(student, { names: ['EMP','EMPLOYABILITY'] }), 15, 35);
+    }
+    else {
+        // Fallbacks for other groups
+        checkPass('Physics', getSubjectMarks(student, { names: ['PHYSICS','PHY'] }), 15, 35);
+        checkPass('Chemistry', getSubjectMarks(student, { names: ['CHEMISTRY','CHEM'] }), 15, 35);
+        checkPass('Computer Science', getSubjectMarks(student, { names: ['COMPUTER','COMP','CSC','CS'] }), 15, 35);
+        checkPass('Mathematics', getSubjectMarks(student, { names: ['MATHEMATICS','MATHS','MATH'] }), 25, 35);
+        checkPass('Biology', getSubjectMarks(student, { names: ['BIOLOGY','BIO'] }), 15, 35);
+        checkPass('Botany', getSubjectMarks(student, { names: ['BOTANY'] }), 15, 35);
+        checkPass('Zoology', getSubjectMarks(student, { names: ['ZOOLOGY'] }), 15, 35);
+        checkPass('Economics', getSubjectMarks(student, { names: ['ECO','ECONOMICS'] }), 15, 35);
+        checkPass('Commerce', getSubjectMarks(student, { names: ['COMMERCE','COM'] }), 15, 35);
+        checkPass('Accountancy', getSubjectMarks(student, { names: ['ACCOUNTANCY','ACC'] }), 15, 35);
+        checkPass('Computer Applications', getSubjectMarks(student, { names: ['CA','COMPUTER APPLICATION'] }), 15, 35);
+        checkPass('History', getSubjectMarks(student, { names: ['HISTORY'] }), 25, 35);
+        checkPass('Political Science', getSubjectMarks(student, { names: ['POLITICAL','POLSCI'] }), 25, 35);
+        checkPass('Geography', getSubjectMarks(student, { names: ['GEOGRAPHY'] }), 15, 35);
+    }
+
+    return { result: failedSubjects.length === 0 ? 'PASS' : 'FAIL', failedSubjects };
+  }
+
+  function evaluateAllStudents() {
+    allStudents.forEach(student => {
+      student.group = inferGroup(student);
+      const evalRes = evaluateStudent(student);
+      student.evaluatedResult = evalRes.result;
+      student.failedSubjects = evalRes.failedSubjects;
+      student.calculatedTotal = calculateTotalMarks(student, student.group);
+    });
+  }
+
+  function displayDashboard() {
+    uploadSection.style.display = 'none';
+    dashboard.classList.add('active');
+
+    const total = allStudents.length;
+    const absent = allStudents.filter(s => s.evaluatedResult === 'ABSENT').length;
+    const passed = allStudents.filter(s => s.evaluatedResult === 'PASS').length;
+    const failed = allStudents.filter(s => s.evaluatedResult === 'FAIL').length;
+    const appeared = total - absent;
+    const passPct = appeared > 0 ? ((passed / appeared) * 100).toFixed(2) : 0;
+
+    document.getElementById('totalStrength').textContent = total;
+    document.getElementById('absentCount').textContent = absent;
+    document.getElementById('passedCount').textContent = passed;
+    document.getElementById('failedCount').textContent = failed;
+    document.getElementById('passPercentage').textContent = passPct + '%';
+    document.getElementById('progressFill').style.width = passPct + '%';
+
+    // Top 3 Overall
+    const overallRankersBody = document.getElementById('overallRankersBody');
+    overallRankersBody.innerHTML = '';
+    const passedOnly = allStudents.filter(s => s.evaluatedResult === 'PASS').sort((a,b) => b.calculatedTotal - a.calculatedTotal);
+    const top3Overall = passedOnly.slice(0, 3);
+    
+    top3Overall.forEach((s, idx) => {
+      const card = document.createElement('div');
+      card.className = `top-rank-card rank-${idx+1}`;
+      card.innerHTML = `
+        <div style="font-size: 1.5rem; font-weight: bold; margin-bottom: 8px;">#${idx+1}</div>
+        <div style="font-size: 1.2rem; font-weight: 600; margin-bottom: 4px;">${s.normalizedName || 'Unknown'}</div>
+        <div style="font-size: 0.9rem; opacity: 0.9; margin-bottom: 8px;">Roll: ${s.normalizedRoll} | Grp: ${s.group}</div>
+        <div style="font-size: 1.4rem; font-weight: bold;">${s.calculatedTotal} marks</div>
+      `;
+      overallRankersBody.appendChild(card);
+    });
+
+    // Group Stats
+    const groups = {};
+    allStudents.forEach(s => {
+      if (!groups[s.group]) groups[s.group] = { total: 0, absent: 0, passed: 0, failed: 0 };
+      groups[s.group].total++;
+      if (s.evaluatedResult === 'ABSENT') groups[s.group].absent++;
+      else if (s.evaluatedResult === 'PASS') groups[s.group].passed++;
+      else groups[s.group].failed++;
+    });
+
+    const groupStatsBody = document.getElementById('groupStatsBody');
+    groupStatsBody.innerHTML = '';
+    Object.entries(groups).sort().forEach(([group, stats]) => {
+      const appeared = stats.total - stats.absent;
+      const passPct = appeared > 0 ? ((stats.passed / appeared) * 100).toFixed(2) : 0;
+      const row = document.createElement('tr');
+      row.innerHTML = `
+        <td><span class="badge badge-${group}">${group}</span></td>
+        <td>${stats.total}</td>
+        <td>${stats.absent}</td>
+        <td>${appeared}</td>
+        <td class="status-pass">${stats.passed}</td>
+        <td class="status-fail">${stats.failed}</td>
+        <td><strong>${passPct}%</strong></td>
+      `;
+      groupStatsBody.appendChild(row);
+    });
+
+    // Group Rankers
+    const rankersBody = document.getElementById('rankersBody');
+    rankersBody.innerHTML = '';
+    const uniqueGroups = [...new Set(passedOnly.map(s => s.group))].sort();
+    uniqueGroups.forEach(group => {
+      const groupStudents = passedOnly.filter(s => s.group === group);
+      const top3 = groupStudents.slice(0,3);
+      if (top3.length > 0) {
+        const groupHeader = document.createElement('tr');
+        groupHeader.className = 'group-header';
+        groupHeader.innerHTML = `<td colspan="5">Group: ${group}</td>`;
+        rankersBody.appendChild(groupHeader);
+        top3.forEach((s, idx) => {
+          const row = document.createElement('tr');
+          row.innerHTML = `
+            <td><strong>#${idx + 1}</strong></td>
+            <td>${s.normalizedRoll || 'N/A'}</td>
+            <td>${s.normalizedName || 'N/A'}</td>
+            <td><span class="badge badge-${s.group}">${s.group}</span></td>
+            <td><strong>${s.calculatedTotal}</strong></td>
+          `;
+          rankersBody.appendChild(row);
+        });
+      }
+    });
+
+    // Subject Stats Setup
+    const subjectsList = [
+      { name: 'Language', failMatch: 'Language', names: ['LANG','TAMIL'] },
+      { name: 'English', failMatch: 'English', names: ['ENGLISH','ENG'] },
+      { name: 'Physics', failMatch: 'Physics', names: ['PHYSICS','PHY'] },
+      { name: 'Chemistry', failMatch: 'Chemistry', names: ['CHEMISTRY','CHEM'] },
+      { name: 'Mathematics', failMatch: 'Mathematics', names: ['MATHEMATICS','MATHS','MATH'] },
+      { name: 'Computer Science', failMatch: 'Computer Science', names: ['COMPUTER','COMP','CSC','CS'] },
+      { name: 'Biology', failMatch: 'Biology', names: ['BIOLOGY','BIO'] },
+      { name: 'Botany', failMatch: 'Botany', names: ['BOTANY'] },
+      { name: 'Zoology', failMatch: 'Zoology', names: ['ZOOLOGY'] },
+      { name: 'History', failMatch: 'History', names: ['HISTORY'] },
+      { name: 'Economics', failMatch: 'Economics', names: ['ECO','ECONOMICS'] },
+      { name: 'Commerce', failMatch: 'Commerce', names: ['COMMERCE','COM'] },
+      { name: 'Accountancy', failMatch: 'Accountancy', names: ['ACCOUNTANCY','ACC'] },
+      { name: 'Computer Applications', failMatch: 'Computer Applications', names: ['CA','COMPUTER APPLICATION'] },
+      { name: 'Political Science', failMatch: 'Political Science', names: ['POLITICAL','POLSCI'] },
+      { name: 'Geography', failMatch: 'Geography', names: ['GEOGRAPHY'] },
+      { name: 'Agri Science(781-Theory)', failMatch: 'Agri Science(781-Theory)', names: ['AGRI'], isTheoryPart: true },
+      { name: 'Agri Science(783-Practical)', failMatch: 'Agri Science(783-Practical)', names: ['AGRI'], isPracticalPart: true },
+      { name: 'Employability Skills', failMatch: 'Employability', names: ['EMP','EMPLOYABILITY'] }
+    ];
+
+    const subjectStatsBody = document.getElementById('subjectStatsBody');
+    subjectStatsBody.innerHTML = '';
+
+    const subjectHighLowBody = document.getElementById('subjectHighLowBody');
+    subjectHighLowBody.innerHTML = '';
+
+    const subjectRankFilter = document.getElementById('subjectRankFilter');
+    subjectRankFilter.innerHTML = '<option value="">-- Select Subject --</option>';
+
+    window.subjectMarksCache = {};
+
+    subjectsList.forEach(subjDef => {
+      let subjAppeared = 0, subjPassed = 0, subjFailed = 0;
+      const marksData = [];
+
+      allStudents.forEach(s => {
+        if (s.evaluatedResult === 'ABSENT') return;
+        const scores = getSubjectMarks(s, subjDef);
+        
+        let scoreTotal = scores.total;
+        let hasMarks = scores.found && scores.total > 0;
+        
+        if (scores.found) {
+            if (subjDef.isTheoryPart) {
+                scoreTotal = scores.th + scores.in_1;
+                hasMarks = scoreTotal > 0;
+            } else if (subjDef.isPracticalPart) {
+                scoreTotal = scores.pr + scores.in_2;
+                hasMarks = (scores.pr > 0 || scores.in_2 > 0) && scoreTotal > 0;
+            }
+        }
+
+        if (hasMarks) {
+          subjAppeared++;
+          marksData.push({
+            mark: scoreTotal,
+            name: s.normalizedName,
+            group: s.group,
+            roll: s.normalizedRoll
+          });
+          if (s.failedSubjects.includes(subjDef.failMatch)) subjFailed++; 
+          else subjPassed++;
+        }
+      });
+
+      if (subjAppeared === 0) return;
+      
+      // Sort for high/low and caching for Top 3
+      marksData.sort((a, b) => b.mark - a.mark);
+      window.subjectMarksCache[subjDef.name] = marksData;
+      
+      const highStudent = marksData[0];
+      const lowStudent = marksData[marksData.length - 1];
+
+      const totals = marksData.map(m => m.mark);
+      const avg = (totals.reduce((a,b) => a+b, 0) / totals.length).toFixed(2);
+      const passPct = ((subjPassed / subjAppeared) * 100).toFixed(2);
+
+      // Populate Subject Wise Statistics
+      const rowStats = document.createElement('tr');
+      rowStats.innerHTML = `
+        <td><strong>${subjDef.name}</strong></td>
+        <td>${subjAppeared}</td>
+        <td class="status-pass">${subjPassed}</td>
+        <td class="status-fail">${subjFailed}</td>
+        <td><strong>${passPct}%</strong></td>
+        <td class="status-pass">${highStudent.mark}</td>
+        <td class="status-fail">${lowStudent.mark}</td>
+        <td>${avg}</td>
+      `;
+      subjectStatsBody.appendChild(rowStats);
+
+      // Populate Subject Wise Analysis (High/Low)
+      const rowHighLow = document.createElement('tr');
+      rowHighLow.innerHTML = `
+        <td><strong>${subjDef.name}</strong></td>
+        <td style="border-left: 1px solid #eee;" class="status-pass">${highStudent.mark}</td>
+        <td><span class="badge badge-${highStudent.group}">${highStudent.group}</span></td>
+        <td>${highStudent.name || 'N/A'}</td>
+        <td style="border-left: 1px solid #eee;" class="status-fail">${lowStudent.mark}</td>
+        <td><span class="badge badge-${lowStudent.group}">${lowStudent.group}</span></td>
+        <td>${lowStudent.name || 'N/A'}</td>
+      `;
+      subjectHighLowBody.appendChild(rowHighLow);
+
+      // Add to Subject Rank Dropdown
+      const opt = document.createElement('option');
+      opt.value = subjDef.name;
+      opt.textContent = subjDef.name;
+      subjectRankFilter.appendChild(opt);
+    });
+
+    // Auto-select first subject and render Top 3
+    if (subjectRankFilter.options.length > 1) {
+        subjectRankFilter.selectedIndex = 1;
+        renderSubjectRankers();
+    }
+
+    const failedStudents = allStudents.filter(s => s.evaluatedResult === 'FAIL');
+    const failedStudentsBody = document.getElementById('failedStudentsBody');
+    failedStudentsBody.innerHTML = '';
+    failedStudents.forEach(s => {
+      const row = document.createElement('tr');
+      row.innerHTML = `
+        <td>${s.normalizedRoll || 'N/A'}</td>
+        <td>${s.normalizedName || 'N/A'}</td>
+        <td><span class="badge badge-${s.group}">${s.group}</span></td>
+        <td class="failed-reason">${s.failedSubjects.join(', ') || 'N/A'}</td>
+      `;
+      failedStudentsBody.appendChild(row);
+    });
+  }
+
+  function renderSubjectRankers() {
+      const subjectName = document.getElementById('subjectRankFilter').value;
+      const tbody = document.getElementById('subjectRankersBody');
+      tbody.innerHTML = '';
+      
+      if (!subjectName || !window.subjectMarksCache || !window.subjectMarksCache[subjectName]) {
+          tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: #888;">Please select a subject</td></tr>';
+          return;
+      }
+      
+      const marksData = window.subjectMarksCache[subjectName];
+      
+      let currentRank = 0;
+      let previousMark = null;
+      let rankGroups = { 1: [], 2: [], 3: [] };
+      
+      for (let i = 0; i < marksData.length; i++) {
+          const s = marksData[i];
+          if (s.mark !== previousMark) {
+              currentRank++;
+              previousMark = s.mark;
+          }
+          
+          if (currentRank > 3) break;
+          
+          if (!rankGroups[currentRank]) {
+              rankGroups[currentRank] = [];
+          }
+          rankGroups[currentRank].push(s);
+      }
+      
+      [1, 2, 3].forEach(rank => {
+          if (rankGroups[rank] && rankGroups[rank].length > 0) {
+              rankGroups[rank].forEach(s => {
+                  const row = document.createElement('tr');
+                  row.innerHTML = `
+                      <td><strong>${rank}</strong></td>
+                      <td>${s.name || 'N/A'}</td>
+                      <td><span class="badge badge-${s.group}">${s.group}</span></td>
+                      <td><strong>${s.mark}</strong></td>
+                  `;
+                  tbody.appendChild(row);
+              });
+          } else {
+              const row = document.createElement('tr');
+              row.innerHTML = `
+                  <td><strong>${rank}</strong></td>
+                  <td>—</td>
+                  <td>—</td>
+                  <td>—</td>
+              `;
+              tbody.appendChild(row);
+          }
+      });
+  }
+
+  function resetApp() {
+    allStudents = [];
+    dashboard.classList.remove('active');
+    uploadSection.style.display = 'block';
+  }
+
+  function exportCSV() {
+    if(allStudents.length === 0) return alert("No data to export");
+    let csv = "Roll No,Name,Group,Total Marks,Result,Failed Subjects\n";
+    allStudents.forEach(s => {
+        let fails = s.failedSubjects ? s.failedSubjects.join(';') : '';
+        csv += `${s.normalizedRoll},${s.normalizedName},${s.group},${s.calculatedTotal},${s.evaluatedResult},${fails}\n`;
+    });
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = "Result_Analysis_Report.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function generateDemoData() {
+    const headers = ["Roll No","Name","Group","Status","LANG_TH","LANG_IN","ENG_TH","ENG_IN","MATHS_TH","MATHS_IN","PHY_TH","PHY_PR","PHY_IN","CHEM_TH","CHEM_PR","CHEM_IN","CS_TH","CS_PR","CS_IN","BIO_TH","BIO_PR","BIO_IN","BOTANY_TH","BOTANY_PR","BOTANY_IN","ZOOLOGY_TH","ZOOLOGY_PR","ZOOLOGY_IN","ECO_TH","ECO_IN","COM_TH","COM_IN","ACC_TH","ACC_IN","CA_TH","CA_PR","CA_IN","HISTORY_TH","HISTORY_IN","POLSCI_TH","POLSCI_IN","GEOGRAPHY_TH","GEOGRAPHY_PR","GEOGRAPHY_IN","AGRI_SCIENCE_TH","AGRI_SCIENCE_IN","AGRI_SCIENCE_PR","AGRI_SCIENCE_IN","EMP_TH","EMP_PR","EMP_IN"];
+    let csvLines = [headers.join(',')];
+    
+    const groups = ['2502','2503','2601','2608','2702','2704','2804','2980'];
+    let roll = 1001;
+    
+    groups.forEach(group => {
+        for(let i=0; i<10; i++) {
+            if(csvLines.length > 78) break; 
+            
+            let isAbsent = i === 9;
+            let isFail = i === 8;
+            
+            let row = Array(headers.length).fill('');
+            row[0] = roll++;
+            row[1] = `Demo Student ${row[0]}`;
+            row[2] = group;
+            row[3] = isAbsent ? 'ABSENT' : '';
+            
+            const setMarks = (baseName, thFail) => {
+                const thIdx = headers.indexOf(baseName + '_TH');
+                const prIdx = headers.indexOf(baseName + '_PR');
+                const inIdx = headers.indexOf(baseName + '_IN');
+                const in2Idx = headers.lastIndexOf(baseName + '_IN'); 
+                
+                if(thIdx !== -1) row[thIdx] = isAbsent ? '' : (thFail ? Math.floor(Math.random()*14) : Math.floor(Math.random()*45 + 35));
+                if(inIdx !== -1) row[inIdx] = isAbsent ? '' : 10;
+                if(prIdx !== -1) row[prIdx] = isAbsent ? '' : 20;
+                if(in2Idx !== -1 && in2Idx !== inIdx) row[in2Idx] = isAbsent ? '' : 10;
+            };
+            
+            setMarks('LANG', isFail); setMarks('ENG', false);
+            if (group === '2502') { setMarks('MATHS', isFail); setMarks('PHY', false); setMarks('CHEM', false); setMarks('CS', false); }
+            if (group === '2503') { setMarks('MATHS', isFail); setMarks('PHY', false); setMarks('CHEM', false); setMarks('BIO', false); }
+            if (group === '2601') { setMarks('PHY', isFail); setMarks('CHEM', false); setMarks('BIO', false); setMarks('CS', false); }
+            if (group === '2608') { setMarks('PHY', isFail); setMarks('CHEM', false); setMarks('BOTANY', false); setMarks('ZOOLOGY', false); }
+            if (group === '2702') { setMarks('ECO', isFail); setMarks('COM', false); setMarks('ACC', false); setMarks('CA', false); }
+            if (group === '2704') { setMarks('HISTORY', isFail); setMarks('ECO', false); setMarks('COM', false); setMarks('ACC', false); }
+            if (group === '2804') { setMarks('HISTORY', isFail); setMarks('ECO', false); setMarks('POLSCI', false); setMarks('GEOGRAPHY', false); }
+            if (group === '2980') { setMarks('BIO', isFail); setMarks('AGRI_SCIENCE', false); setMarks('EMP', false); }
+            
+            csvLines.push(row.join(','));
+        }
+    });
+    parseCSV(csvLines.slice(0, 79).join('\n'));
+  }
+</script>
+</body>
+</html>
